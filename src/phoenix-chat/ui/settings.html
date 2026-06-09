@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Paramètres Phoenix AI</title>
+    <style>
+        body {
+            font-family: var(--vscode-font-family);
+            background-color: var(--vscode-editor-background);
+            color: var(--vscode-foreground);
+            padding: 20px;
+        }
+        .setting-group {
+            margin-bottom: 20px;
+            padding: 15px;
+            border: 1px solid var(--vscode-panel-border);
+            border-radius: 8px;
+            background-color: var(--vscode-sideBar-background);
+        }
+        .setting-group h3 {
+            margin-top: 0;
+            color: var(--vscode-button-background);
+        }
+        .field {
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 15px;
+        }
+        label {
+            font-size: 12px;
+            margin-bottom: 5px;
+            opacity: 0.8;
+        }
+        input, select, textarea {
+            background-color: var(--vscode-input-background);
+            color: var(--vscode-input-foreground);
+            border: 1px solid var(--vscode-panel-border);
+            padding: 8px;
+            border-radius: 4px;
+            font-family: var(--vscode-font-family);
+        }
+        .btn-save {
+            background-color: var(--vscode-button-background);
+            color: var(--vscode-button-foreground);
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>Configuration de Phoenix AI</h1>
+    
+    <div class="setting-group">
+        <h3>Connexion LLM</h3>
+        <div class="field">
+            <label>Provider</label>
+            <select id="provider">
+                <option value="ollama">Ollama (Local)</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="nvidia">NVIDIA NIM</option>
+                <option value="opencode">OpenCode</option>                <option value="google">Google AI Studio</option>                <option value="custom">Custom Endpoint</option>
+            </select>
+        </div>
+        <div class="field">
+            <label>Clé API (si nécessaire)</label>
+            <input type="password" id="apiKey" placeholder="sk-...">
+        </div>
+        <div class="field">
+            <label>Endpoint API</label>
+            <input type="text" id="endpoint" placeholder="http://localhost:11434">
+        </div>
+    </div>
+
+    <div class="setting-group">
+        <h3>Modèle & Comportement</h3>
+        <div class="field">
+            <label>Modèle</label>
+            <div style="display: flex; gap: 5px;">
+                <select id="model" style="flex: 1;"></select>
+                <button class="btn btn-secondary" id="refresh-models" style="padding: 5px;">🔄</button>
+            </div>
+        </div>
+        <div class="field">
+            <label>Température</label>
+            <input type="number" id="temperature" step="0.1" value="0.7">
+        </div>
+        <div class="field">
+            <label>Prompt Système</label>
+            <textarea id="systemPrompt" rows="4"></textarea>
+        </div>
+    </div>
+
+    <button class="btn-save" id="save-btn">Enregistrer les modifications</button>
+
+    <script>
+        const vscode = acquireVsCodeApi();
+        
+        window.addEventListener('message', event => {
+            const data = event.data;
+            if (data.settings) {
+                const settings = data.settings;
+                document.getElementById('provider').value = settings.provider;
+                document.getElementById('apiKey').value = settings.apiKey;
+                document.getElementById('endpoint').value = settings.endpoint;
+                document.getElementById('model').value = settings.model;
+                document.getElementById('temperature').value = settings.temperature;
+                document.getElementById('systemPrompt').value = settings.systemPrompt;
+            } else if (data.command === 'updateModels') {
+                const modelSelect = document.getElementById('model');
+                modelSelect.innerHTML = '';
+                data.models.forEach(m => {
+                    const opt = document.createElement('option');
+                    opt.value = m.id;
+                    opt.textContent = m.name || m.id;
+                    modelSelect.appendChild(opt);
+                });
+            }
+        });
+
+        document.getElementById('save-btn').onclick = () => {
+            const settings = {
+                provider: document.getElementById('provider').value,
+                apiKey: document.getElementById('apiKey').value,
+                endpoint: document.getElementById('endpoint').value,
+                model: document.getElementById('model').value,
+                temperature: parseFloat(document.getElementById('temperature').value),
+                systemPrompt: document.getElementById('systemPrompt').value
+            };
+            vscode.postMessage({
+                command: 'saveSettings',
+                settings: settings
+            });
+        };
+
+        document.getElementById('refresh-models').onclick = () => {
+            vscode.postMessage({ command: 'refreshModels' });
+        };
+    </script>
+</body>
+</html>

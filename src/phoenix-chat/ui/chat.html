@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat Phoenix</title>
+    <style>
+        body {
+            font-family: var(--vscode-font-family);
+            background-color: var(--vscode-sideBar-background);
+            color: var(--vscode-foreground);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        .header {
+            padding: 10px;
+            background-color: var(--vscode-sideBar-foreground);
+            color: var(--vscode-sideBar-background);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold;
+            border-bottom: 1px solid var(--vscode-panel-border);
+        }
+        .chat-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .message {
+            padding: 10px;
+            border-radius: 8px;
+            max-width: 90%;
+            line-height: 1.5;
+            word-wrap: break-word;
+        }
+        .user-message {
+            background-color: var(--vscode-button-background);
+            color: var(--vscode-button-foreground);
+            align-self: flex-end;
+            border-bottom-right-radius: 2px;
+        }
+        .assistant-message {
+            background-color: var(--vscode-editor-background);
+            border: 1px solid var(--vscode-panel-border);
+            align-self: flex-start;
+            border-bottom-left-radius: 2px;
+        }
+        .code-block {
+            background-color: #1e1e1e;
+            color: #d4d4d4;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: 'Courier New', Courier, monospace;
+            white-space: pre-wrap;
+            margin: 10px 0;
+            border-left: 3px solid #ff4500;
+        }
+        .input-area {
+            padding: 15px;
+            border-top: 1px solid var(--vscode-panel-border);
+            background-color: var(--vscode-sideBar-background);
+        }
+        .input-box {
+            width: 100%;
+            background-color: var(--vscode-input-background);
+            color: var(--vscode-input-foreground);
+            border: 1px solid var(--vscode-panel-border);
+            border-radius: 4px;
+            padding: 10px;
+            box-sizing: border-box;
+            resize: none;
+            outline: none;
+            font-family: var(--vscode-font-family);
+        }
+        .input-box:focus {
+            border-color: var(--vscode-focusBorder);
+        }
+        .controls {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 10px;
+            gap: 10px;
+        }
+        .btn {
+            padding: 5px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            border: none;
+            font-size: 12px;
+            transition: opacity 0.2s;
+        }
+        .btn-primary {
+            background-color: var(--vscode-button-background);
+            color: var(--vscode-button-foreground);
+        }
+        .btn-secondary {
+            background-color: var(--vscode-button-secondaryBackground);
+            color: var(--vscode-button-secondaryForeground);
+        }
+        .btn:hover {
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <span>Phoenix AI Chat</span>
+        <button class="btn btn-secondary" id="clear-chat">Effacer</button>
+    </div>
+    <div class="chat-container" id="chat-container">
+        <div class="assistant-message message">
+            Bonjour ! Je suis <strong>Phoenix AI</strong>. Comment puis-je vous aider dans votre code aujourd'hui ?
+        </div>
+    </div>
+    <div class="input-area">
+        <textarea id="user-input" class="input-box" rows="3" placeholder="Posez votre question ou utilisez /explain, /fix..."></textarea>
+        <div class="controls">
+            <button class="btn btn-secondary" id="settings-btn">Paramètres</button>
+            <button class="btn btn-primary" id="send-btn">Envoyer</button>
+        </div>
+    </div>
+    <script>
+        const vscode = acquireVsCodeApi();
+        const chatContainer = document.getElementById('chat-container');
+        const userInput = document.getElementById('user-input');
+        const sendBtn = document.getElementById('send-btn');
+        const clearBtn = document.getElementById('clear-chat');
+        const settingsBtn = document.getElementById('settings-btn');
+
+        function appendMessage(role, text) {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = role === 'user' ? 'user-message message' : 'assistant-message message';
+            
+            if (role === 'assistant') {
+                // Simple markdown-like code block replacement
+                text = text.replace(/```([\s\S]*?)```/g, '<div class="code-block">$1</div>');
+            }
+            
+            msgDiv.innerHTML = text;
+            chatContainer.appendChild(msgDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        sendBtn.onclick = () => {
+            const text = userInput.value.trim();
+            if (!text) return;
+            
+            appendMessage('user', text);
+            userInput.value = '';
+            
+            vscode.postMessage({
+                command: 'sendMessage',
+                text: text
+            });
+        };
+
+        userInput.onkeydown = (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendBtn.click();
+            }
+        };
+
+        clearBtn.onclick = () => {
+            chatContainer.innerHTML = '';
+            appendMessage('assistant', 'Conversation effacée. Comment puis-je vous aider ?');
+        };
+
+        settingsBtn.onclick = () => {
+            vscode.postMessage({ command: 'openSettings' });
+        };
+
+        window.addEventListener('message', event => {
+            const message = event.data;
+            if (message.role === 'assistant') {
+                appendMessage('assistant', message.content);
+            }
+        });
+    </script>
+</body>
+</html>
